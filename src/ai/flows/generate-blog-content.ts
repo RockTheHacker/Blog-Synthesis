@@ -2,13 +2,12 @@
 'use server';
 /**
  * @fileOverview This file implements a Genkit flow for generating a unique blog post
- * by synthesizing content from multiple RSS/Blog feeds, applying a specific tone,
- * and including inline citations to original sources. It also handles filtering
- * out content from explicitly excluded sources.
+ * by synthesizing content from multiple RSS/Blog feeds and applying a specific tone.
+ * It also handles filtering out content from explicitly excluded sources.
  *
  * - generateBlogContent - The main function to trigger the blog content generation process.
  * - GenerateBlogContentInput - The input type for the generateBlogContent function, including feed URLs, excluded sources, and desired tone.
- * - GenerateBlogContentOutput - The return type for the generateBlogContent function, containing the synthesized blog post, a list of citations, and the sources used.
+ * - GenerateBlogContentOutput - The return type for the generateBlogContent function, containing the synthesized blog post and the sources used.
  */
 
 import { ai } from '@/ai/genkit';
@@ -46,14 +45,10 @@ export type GenerateBlogContentInput = z.infer<typeof GenerateBlogContentFlowInp
 
 /**
  * Output schema for the blog content generation prompt.
- * It defines the synthesized blog post and an array of inline citations.
+ * It defines the synthesized blog post.
  */
 const GenerateBlogContentPromptOutputSchema = z.object({
   blogPost: z.string().describe('The synthesized blog post content.'),
-  citations: z.array(z.object({
-    text: z.string().describe('The phrase or fact cited from the source.'),
-    source: z.string().url().describe('The URL of the original source for the cited text.'),
-  })).describe('An array of inline citations linking facts or unique points to their original sources, Perplexity style. Each citation should include the exact text cited and its source URL.'),
 });
 
 /**
@@ -106,8 +101,7 @@ async function fetchAndFilterRSSContent(
 
 /**
  * Defines the prompt for the LLM to synthesize blog content.
- * It instructs the model to adhere to GenMantra's content strategy, apply a specific tone,
- * and generate inline citations based on the provided source content.
+ * It instructs the model to adhere to GenMantra's content strategy and apply a specific tone.
  */
 const generateBlogContentPrompt = ai.definePrompt({
   name: 'generateBlogContentPrompt',
@@ -120,15 +114,14 @@ const generateBlogContentPrompt = ai.definePrompt({
 **Desired Writing Tone:** {{{tone}}}
 
 **Content Generation Rules:**
-1.  **Synthesize, Don't Summarize:** Do not simply rephrase or summarize the source articles. Weave together facts, ideas, and statistics from multiple sources to create a unique, insightful, and cohesive narrative that provides real value to the reader.
+1.  **Synthesize, Don't Summarize:** Do not simply rephrase or summarize the source articles. Weave together facts, ideas, and statistics from multiple sources to create a unique, insightful, and cohesive narrative that provides real value to the reader. Your main goal is to generate a high-quality blog post from the provided information.
 2.  **Strictly Adhere to Format:** The output must be a complete blog post, not a conversational response. Structure your output as follows:
     *   **Blog Title:** Create a compelling, SEO-friendly title for the post.
     *   **Introduction:** Write a brief introduction that grabs the reader's attention and introduces the main topics.
     *   **Body Paragraphs:** Develop the main points in several well-written paragraphs. Use headings or subheadings if it improves clarity. Ensure a logical flow from one idea to the next.
     *   **Conclusion:** End with a concise conclusion that summarizes the key takeaways.
-3.  **Cite Your Sources:** For every fact, statistic, or direct quote you use, you MUST generate a corresponding entry in the 'citations' output array. The 'text' in the citation should be the exact phrase from your generated blog post, and the 'source' should be the URL of the original article it came from.
-4.  **No Meta-Commentary:** Do not include any notes, explanations, or apologies about the generation process in your output. The 'blogPost' field should only contain the blog post itself.
-5.  **Quality Check:** Before finalizing, review your work for grammatical errors, clarity, and consistency with the requested tone. Ensure the blog post is of a high professional standard.
+3.  **No Meta-Commentary:** Do not include any notes, explanations, or apologies about the generation process in your output. The 'blogPost' field should only contain the blog post itself.
+4.  **Quality Check:** Before finalizing, review your work for grammatical errors, clarity, and consistency with the requested tone. Ensure the blog post is of a high professional standard.
 
 **Source Material:**
 Analyze the following articles to gather information for your blog post.
@@ -146,8 +139,7 @@ Content:
 /**
  * Defines the Genkit flow for generating a blog post.
  * It first fetches and filters content from the provided RSS feeds, then uses a prompt
- * to synthesize the content according to the specified tone and GenMantra's strategy,
- * including inline citations.
+ * to synthesize the content according to the specified tone and GenMantra's strategy.
  */
 const generateBlogContentFlow = ai.defineFlow(
   {
@@ -166,7 +158,7 @@ const generateBlogContentFlow = ai.defineFlow(
       sources: fetchedSources,
     };
 
-    // Call the LLM to generate the blog post and citations.
+    // Call the LLM to generate the blog post.
     const { output } = await generateBlogContentPrompt(promptInput);
     
     if (!output) {
@@ -184,7 +176,7 @@ const generateBlogContentFlow = ai.defineFlow(
  * Wrapper function to call the Genkit flow for generating a blog post.
  * This function is exported for use in Next.js React components.
  * @param input - An object containing RSS feed URLs, excluded source URLs, and the desired tone.
- * @returns A promise that resolves to an object containing the synthesized blog post and its citations.
+ * @returns A promise that resolves to an object containing the synthesized blog post and the sources used.
  */
 export async function generateBlogContent(input: GenerateBlogContentInput): Promise<GenerateBlogContentOutput> {
   return generateBlogContentFlow(input);
