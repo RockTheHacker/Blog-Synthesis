@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useTransition, useState, Fragment, useEffect } from 'react';
+import { useTransition, useState, Fragment } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -87,13 +87,73 @@ function ResultDisplay({ result }: { result: SynthesisResult }) {
           );
         }
       }
-      return <Fragment key={index}>{part}</Fragment>;
+      // Use dangerouslySetInnerHTML to render newlines from the AI
+      const sanitizedPart = part.replace(/\n/g, '<br />');
+      return <span key={index} dangerouslySetInnerHTML={{ __html: sanitizedPart }} />;
     });
   };
+  
+  // Split the blog post by newlines to handle headings and paragraphs
+  const blogParts = blogPost.split('\n\n');
 
   return (
-    <div className="whitespace-pre-wrap text-lg leading-relaxed text-foreground/90">
-      {renderContentWithCitations()}
+    <div className="space-y-6 text-foreground/90">
+      {blogParts.map((part, index) => {
+        if (part.startsWith('Blog Title:')) {
+          return <h2 key={index} className="text-3xl font-bold font-headline">{part.replace('Blog Title:', '').trim()}</h2>;
+        }
+        if (part.startsWith('Introduction:')) {
+            return <p key={index} className="text-lg leading-relaxed">{part.replace('Introduction:', '').trim()}</p>;
+        }
+        if (part.startsWith('Conclusion:')) {
+            return <p key={index} className="text-lg leading-relaxed border-t pt-4 mt-4">{part.replace('Conclusion:', '').trim()}</p>;
+        }
+        if (part.startsWith('###')) {
+             return <h3 key={index} className="text-xl font-bold font-headline">{part.replace('###', '').trim()}</h3>;
+        }
+
+        // For body paragraphs, render with citations
+        const citationParts = part.split(/(\[\d+\])/g);
+        return (
+          <p key={index} className="text-lg leading-relaxed">
+            {citationParts.map((p, i) => {
+              const citationMatch = p.match(/\[(\d+)\]/);
+              if (citationMatch) {
+                const citationNumber = citationMatch[1];
+                const url = sourcesMap.get(citationNumber);
+                if (url) {
+                  return (
+                    <TooltipProvider key={i} delayDuration={100}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <sup>
+                            <a 
+                              href={url} 
+                              target="_blank" 
+                              rel="noopener noreferrer" 
+                              className="mx-0.5 text-accent hover:text-accent/80 cursor-pointer font-bold no-underline"
+                              aria-label={`Citation ${citationNumber}`}
+                            >
+                              [{citationNumber}]
+                            </a>
+                          </sup>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="flex items-center gap-2">
+                            <LinkIcon className="h-4 w-4" />
+                            <span>{url}</span>
+                          </p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  );
+                }
+              }
+              return <Fragment key={i}>{p}</Fragment>;
+            })}
+          </p>
+        );
+      })}
     </div>
   );
 }
@@ -184,11 +244,7 @@ export default function Home() {
 
     const dataToSubmit = {
         topics: values.topics,
-        rssFeeds: [
-            'http://feeds.arstechnica.com/arstechnica/index/',
-            'https://www.wired.com/feed/rss',
-            'https://www.technologyreview.com/feed/'
-        ],
+        rssFeeds: [],
         excludedSources: [],
         tone: values.tone,
     };

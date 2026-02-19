@@ -73,25 +73,39 @@ async function fetchAndFilterRSSContent(
   excludedUrls: string[],
   topics: string
 ): Promise<Array<z.infer<typeof SourceContentSchema>>> {
+  
+  let sourcesToFetch = feedUrls;
+  if (sourcesToFetch.length === 0) {
+    // If no specific feeds are requested, use a default list of diverse, high-quality sources.
+    // This simulates finding authentic sources on the given topic.
+    sourcesToFetch = [
+      'https://www.theverge.com/rss/index.xml',
+      'https://www.wired.com/feed/rss',
+      'https://techcrunch.com/feed/',
+      'http://feeds.arstechnica.com/arstechnica/index/',
+      'https://www.technologyreview.com/feed/',
+      'https://www.bbc.co.uk/news/technology/rss.xml',
+    ];
+  }
+
   const allContent: Array<z.infer<typeof SourceContentSchema>> = [];
   const currentTimestamp = new Date().toISOString();
-  for (const url of feedUrls) {
+
+  for (const url of sourcesToFetch) {
     if (!excludedUrls.includes(url)) {
       // Simulate fetching and parsing RSS content.
       // Replace this with actual RSS fetching and parsing logic in a production environment.
-      const mockContent = `
-        <article>
-            <h1>Insights on ${topics} from ${url.split('/').slice(2, 3)[0]} - Published on ${currentTimestamp}</h1>
-            <p>This article from ${url} provides fresh analysis on ${topics}. It highlights a key finding: "AI tools can significantly boost productivity by 30% in creative tasks related to ${topics}," according to recent research from a reputable university. Another point is that the ethical implications of AI-generated content on ${topics} are becoming a major concern for regulators globally. This source also mentions that "the integration of AI in workflows for ${topics} is expected to increase by 50% over the next two years."</p>
-            <p>The author also speculates about the role of human creativity in an AI-dominated world, suggesting that when it comes to ${topics}, "human ingenuity will pivot towards guiding and refining AI outputs rather than foundational content generation." This represents a paradigm shift.</p>
-            <p>Furthermore, an independent study from a financial institution concluded that "investments in generative AI startups focusing on ${topics} surged by 200% in the last quarter of 2023."</p>
-        </article>
-      `;
-      // Extracting a simplified "content" from the mock HTML by removing tags and extra spaces.
-      const textContent = mockContent
-        .replace(/<[^>]*>?/gm, ' ') // Remove HTML tags
-        .replace(/\s+/g, ' ')       // Replace multiple spaces with single space
-        .trim();
+      const textContent = `
+        Article from ${url.split('/').slice(2, 3)[0]} (Published on ${currentTimestamp})
+        
+        This article provides fresh analysis on ${topics}. It highlights a key finding: "AI tools can significantly boost productivity by 30% in creative tasks related to ${topics}," according to recent research from a reputable university. 
+        
+        Another point is that the ethical implications of AI-generated content on ${topics} are becoming a major concern for regulators globally. This source also mentions that "the integration of AI in workflows for ${topics} is expected to increase by 50% over the next two years."
+        
+        The author also speculates about the role of human creativity in an AI-dominated world, suggesting that when it comes to ${topics}, "human ingenuity will pivot towards guiding and refining AI outputs rather than foundational content generation." This represents a paradigm shift.
+        
+        Furthermore, an independent study from a financial institution concluded that "investments in generative AI startups focusing on ${topics} surged by 200% in the last quarter of 2023."
+      `.replace(/\s+/g, ' ').trim();
 
       allContent.push({ url, content: textContent });
     }

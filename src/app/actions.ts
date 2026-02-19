@@ -7,7 +7,7 @@ import { addInlineCitations } from '@/ai/flows/add-inline-citations';
 
 const synthesisSchema = z.object({
   topics: z.string().min(1, 'Please provide at least one topic.'),
-  rssFeeds: z.array(z.string().url()).min(1, 'Please provide at least one source to include.'),
+  rssFeeds: z.array(z.string().url()),
   excludedSources: z.array(z.string().url()),
   tone: z.enum(['Professional', 'Witty', 'Minimalist', 'Technical']),
 });
