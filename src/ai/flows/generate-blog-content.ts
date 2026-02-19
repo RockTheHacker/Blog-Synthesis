@@ -11,7 +11,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 /**
  * Schema for individual source content, including its URL and extracted text.
@@ -26,6 +26,7 @@ const SourceContentSchema = z.object({
  * It defines the RSS feed URLs to include, URLs to exclude, and the desired writing tone.
  */
 const GenerateBlogContentFlowInputSchema = z.object({
+  topics: z.string().describe('The topics for the blog post.'),
   rssFeeds: z.array(z.string().url()).describe('An array of RSS/Blog feed URLs to synthesize content from.'),
   excludedSources: z.array(z.string().url()).describe('An array of RSS/Blog feed URLs to exclude content from.'),
   tone: z.enum(['Professional', 'Witty', 'Minimalist', 'Technical']).describe('The desired writing tone for the blog post (e.g., Professional, Witty, Minimalist, Technical).'),
@@ -36,6 +37,7 @@ const GenerateBlogContentFlowInputSchema = z.object({
  * It includes the tone and the pre-fetched/filtered source content.
  */
 const GenerateBlogContentPromptInputSchema = z.object({
+  topics: z.string().describe('The topics for the blog post.'),
   tone: z.enum(['Professional', 'Witty', 'Minimalist', 'Technical']).describe('The desired writing tone for the blog post.'),
   sources: z.array(SourceContentSchema).describe('An array of filtered RSS/Blog feed content, including URLs and extracted text.'),
 });
@@ -99,19 +101,21 @@ const generateBlogContentPrompt = ai.definePrompt({
   name: 'generateBlogContentPrompt',
   input: { schema: GenerateBlogContentPromptInputSchema },
   output: { schema: GenerateBlogContentOutputSchema },
-  prompt: `You are an expert content strategist for GenMantra. Your task is to synthesize a unique, high-quality blog post from the provided RSS/Blog feed content.
+  prompt: `You are an expert content strategist for GenMantra. Your task is to synthesize a unique, high-quality blog post from the provided RSS/Blog feed content, focusing on specific topics.
+
+**Topics to Focus On:** {{{topics}}}
 
 **GenMantra's Content Strategy:**
-- Combine information from various sources to create a cohesive and insightful narrative.
+- Combine information from various sources to create a cohesive and insightful narrative, centered around the specified topics.
 - Ensure the resulting blog post is unique, engaging, and provides fresh perspectives, not just a summary of existing articles.
-- Focus on clarity, accuracy, and depth.
+- Focus on clarity, accuracy, and depth related to the topics.
 
 **Desired Tone:** {{{tone}}}
 
 **Instructions for Synthesis:**
 1.  Read through all the provided content from the sources.
-2.  Identify key themes, facts, and unique insights.
-3.  Synthesize a new blog post that adheres to GenMantra's content strategy and the specified tone.
+2.  Identify key themes, facts, and unique insights that are relevant to the specified topics.
+3.  Synthesize a new blog post that adheres to GenMantra's content strategy and the specified tone, focusing on the topics.
 4.  For every fact, statistic, or unique idea you incorporate into the blog post, ensure you can trace it back to its original source provided in the input. Your final output must include the synthesized 'blogPost' and a 'citations' array, where each citation links a specific phrase/fact to its original source URL. Ensure all critical information is cited.
 
 Here is the content from the RSS/Blog feeds:
@@ -144,6 +148,7 @@ const generateBlogContentFlow = ai.defineFlow(
 
     // Prepare the input for the content synthesis prompt.
     const promptInput = {
+      topics: input.topics,
       tone: input.tone,
       sources: fetchedSources,
     };

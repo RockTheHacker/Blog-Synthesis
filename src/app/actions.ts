@@ -6,6 +6,7 @@ import { generateBlogContent } from '@/ai/flows/generate-blog-content';
 import { addInlineCitations } from '@/ai/flows/add-inline-citations';
 
 const synthesisSchema = z.object({
+  topics: z.string().min(1, 'Please provide at least one topic.'),
   rssFeeds: z.array(z.string().url()).min(1, 'Please provide at least one source to include.'),
   excludedSources: z.array(z.string().url()),
   tone: z.enum(['Professional', 'Witty', 'Minimalist', 'Technical']),
@@ -65,7 +66,7 @@ export async function synthesizeContentAction(
     return { success: false, data: null, error: validation.error.errors.map(e => e.message).join(', ') };
   }
 
-  const { rssFeeds, excludedSources, tone } = validation.data;
+  const { topics, rssFeeds, excludedSources, tone } = validation.data;
 
   try {
     const fetchedSources = await fetchAndFilterRSSContent(rssFeeds, excludedSources);
@@ -75,6 +76,7 @@ export async function synthesizeContentAction(
     }
 
     const blogContentResult = await generateBlogContent({
+      topics,
       rssFeeds,
       excludedSources,
       tone,

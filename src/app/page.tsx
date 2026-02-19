@@ -10,6 +10,7 @@ import { synthesizeContentAction, type SynthesisResult } from './actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -19,6 +20,9 @@ import { BookText, Bot, BrainCircuit, Link as LinkIcon, Rss, XCircle } from 'luc
 import Link from 'next/link';
 
 const formSchema = z.object({
+  topics: z.string().min(1, {
+    message: 'Please provide at least one topic.',
+  }),
   include_sources: z.string().min(10, {
     message: 'Please provide at least one source URL.',
   }),
@@ -129,6 +133,7 @@ export default function Home() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      topics: '',
       include_sources: 'https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml\nhttp://feeds.bbci.co.uk/news/rss.xml\nhttps://www.theverge.com/rss/index.xml',
       exclude_sources: '',
       tone: 'Professional',
@@ -139,6 +144,7 @@ export default function Home() {
     setResult(null);
 
     const dataToSubmit = {
+        topics: values.topics,
         rssFeeds: values.include_sources.split('\n').filter(url => url.trim() !== ''),
         excludedSources: values.exclude_sources?.split('\n').filter(url => url.trim() !== '') || [],
         tone: values.tone,
@@ -180,6 +186,25 @@ export default function Home() {
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                <FormField
+                  control={form.control}
+                  name="topics"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2 text-base"><BookText/> Topics</FormLabel>
+                      <FormControl>
+                          <Input
+                          placeholder="e.g., AI in healthcare, renewable energy"
+                          {...field}
+                          />
+                      </FormControl>
+                      <FormDescription>
+                          Enter topics to guide the content synthesis.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <div className="grid md:grid-cols-2 gap-6">
                     <FormField
                     control={form.control}
