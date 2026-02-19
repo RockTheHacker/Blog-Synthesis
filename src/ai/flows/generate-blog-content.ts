@@ -1,0 +1,165 @@
+'use server';
+/**
+ * @fileOverview This file implements a Genkit flow for generating a unique blog post
+ * by synthesizing content from multiple RSS/Blog feeds, applying a specific tone,
+ * and including inline citations to original sources. It also handles filtering
+ * out content from explicitly excluded sources.
+ *
+ * - generateBlogContent - The main function to trigger the blog content generation process.
+ * - GenerateBlogContentInput - The input type for the generateBlogContent function, including feed URLs, excluded sources, and desired tone.
+ * - GenerateBlogContentOutput - The return type for the generateBlogContent function, containing the synthesized blog post and a list of citations.
+ */
+
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
+
+/**
+ * Schema for individual source content, including its URL and extracted text.
+ */
+const SourceContentSchema = z.object({
+  url: z.string().url().describe('The URL of the RSS/Blog feed source.'),
+  content: z.string().describe('The extracted text content from the RSS/Blog feed.'),
+});
+
+/**
+ * Input schema for the blog content generation flow.
+ * It defines the RSS feed URLs to include, URLs to exclude, and the desired writing tone.
+ */
+const GenerateBlogContentFlowInputSchema = z.object({
+  rssFeeds: z.array(z.string().url()).describe('An array of RSS/Blog feed URLs to synthesize content from.'),
+  excludedSources: z.array(z.string().url()).describe('An array of RSS/Blog feed URLs to exclude content from.'),
+  tone: z.enum(['Professional', 'Witty', 'Minimalist', 'Technical']).describe('The desired writing tone for the blog post (e.g., Professional, Witty, Minimalist, Technical).'),
+});
+
+/**
+ * The actual input schema that the prompt will receive, after preprocessing.
+ * It includes the tone and the pre-fetched/filtered source content.
+ */
+const GenerateBlogContentPromptInputSchema = z.object({
+  tone: z.enum(['Professional', 'Witty', 'Minimalist', 'Technical']).describe('The desired writing tone for the blog post.'),
+  sources: z.array(SourceContentSchema).describe('An array of filtered RSS/Blog feed content, including URLs and extracted text.'),
+});
+export type GenerateBlogContentInput = z.infer<typeof GenerateBlogContentFlowInputSchema>;
+
+/**
+ * Output schema for the blog content generation flow.
+ * It defines the synthesized blog post and an array of inline citations.
+ */
+const GenerateBlogContentOutputSchema = z.object({
+  blogPost: z.string().describe('The synthesized blog post content.'),
+  citations: z.array(z.object({
+    text: z.string().describe('The phrase or fact cited from the source.'),
+    source: z.string().url().describe('The URL of the original source for the cited text.'),
+  })).describe('An array of inline citations linking facts or unique points to their original sources, Perplexity style. Each citation should include the exact text cited and its source URL.'),
+});
+export type GenerateBlogContentOutput = z.infer<typeof GenerateBlogContentOutputSchema>;
+
+/**
+ * A mock function to simulate fetching and filtering RSS content.
+ * In a real application, this would involve actual HTTP requests to RSS feeds
+ * and parsing libraries (e.g., 'rss-parser') to extract relevant text content.
+ * This implementation provides sample text for demonstration purposes.
+ */
+async function fetchAndFilterRSSContent(
+  feedUrls: string[],
+  excludedUrls: string[]
+): Promise<Array<z.infer<typeof SourceContentSchema>>> {
+  const allContent: Array<z.infer<typeof SourceContentSchema>> = [];
+  const currentTimestamp = new Date().toISOString();
+  for (const url of feedUrls) {
+    if (!excludedUrls.includes(url)) {
+      // Simulate fetching and parsing RSS content.
+      // Replace this with actual RSS fetching and parsing logic in a production environment.
+      const mockContent = `
+        <article>
+            <h1>Insights from ${url.split('/').slice(2, 3)[0]} - Published on ${currentTimestamp}</h1>
+            <p>This article from ${url} discusses the future of artificial intelligence in content creation. It highlights a key finding: "AI tools can significantly boost productivity by 30% in creative tasks," according to recent research from a reputable university. Another point is that the ethical implications of AI-generated content are becoming a major concern for regulators globally. This source also mentions that "the integration of AI in workflows is expected to increase by 50% over the next two years."</p>
+            <p>The author also speculates about the role of human creativity in an AI-dominated world, suggesting that "human ingenuity will pivot towards guiding and refining AI outputs rather than foundational content generation." This represents a paradigm shift.</p>
+            <p>Furthermore, an independent study from a financial institution concluded that "investments in generative AI startups surged by 200% in the last quarter of 2023."</p>
+        </article>
+      `;
+      // Extracting a simplified "content" from the mock HTML by removing tags and extra spaces.
+      const textContent = mockContent
+        .replace(/<[^>]*>?/gm, ' ') // Remove HTML tags
+        .replace(/\s+/g, ' ')       // Replace multiple spaces with single space
+        .trim();
+
+      allContent.push({ url, content: textContent });
+    }
+  }
+  return allContent;
+}
+
+/**
+ * Defines the prompt for the LLM to synthesize blog content.
+ * It instructs the model to adhere to GenMantra's content strategy, apply a specific tone,
+ * and generate inline citations based on the provided source content.
+ */
+const generateBlogContentPrompt = ai.definePrompt({
+  name: 'generateBlogContentPrompt',
+  input: { schema: GenerateBlogContentPromptInputSchema },
+  output: { schema: GenerateBlogContentOutputSchema },
+  prompt: `You are an expert content strategist for GenMantra. Your task is to synthesize a unique, high-quality blog post from the provided RSS/Blog feed content.
+
+**GenMantra's Content Strategy:**
+- Combine information from various sources to create a cohesive and insightful narrative.
+- Ensure the resulting blog post is unique, engaging, and provides fresh perspectives, not just a summary of existing articles.
+- Focus on clarity, accuracy, and depth.
+
+**Desired Tone:** {{{tone}}}
+
+**Instructions for Synthesis:**
+1.  Read through all the provided content from the sources.
+2.  Identify key themes, facts, and unique insights.
+3.  Synthesize a new blog post that adheres to GenMantra's content strategy and the specified tone.
+4.  For every fact, statistic, or unique idea you incorporate into the blog post, ensure you can trace it back to its original source provided in the input. Your final output must include the synthesized 'blogPost' and a 'citations' array, where each citation links a specific phrase/fact to its original source URL. Ensure all critical information is cited.
+
+Here is the content from the RSS/Blog feeds:
+
+{{#each sources}}
+---
+Source URL: {{{url}}}
+Content:
+{{{content}}}
+---
+{{/each}}
+`,
+});
+
+/**
+ * Defines the Genkit flow for generating a blog post.
+ * It first fetches and filters content from the provided RSS feeds, then uses a prompt
+ * to synthesize the content according to the specified tone and GenMantra's strategy,
+ * including inline citations.
+ */
+const generateBlogContentFlow = ai.defineFlow(
+  {
+    name: 'generateBlogContentFlow',
+    inputSchema: GenerateBlogContentFlowInputSchema,
+    outputSchema: GenerateBlogContentOutputSchema,
+  },
+  async (input) => {
+    // Fetch and filter content from the provided RSS feeds.
+    const fetchedSources = await fetchAndFilterRSSContent(input.rssFeeds, input.excludedSources);
+
+    // Prepare the input for the content synthesis prompt.
+    const promptInput = {
+      tone: input.tone,
+      sources: fetchedSources,
+    };
+
+    // Call the LLM to generate the blog post and citations.
+    const { output } = await generateBlogContentPrompt(promptInput);
+    return output!;
+  }
+);
+
+/**
+ * Wrapper function to call the Genkit flow for generating a blog post.
+ * This function is exported for use in Next.js React components.
+ * @param input - An object containing RSS feed URLs, excluded source URLs, and the desired tone.
+ * @returns A promise that resolves to an object containing the synthesized blog post and its citations.
+ */
+export async function generateBlogContent(input: GenerateBlogContentInput): Promise<GenerateBlogContentOutput> {
+  return generateBlogContentFlow(input);
+}
