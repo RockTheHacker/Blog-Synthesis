@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useTransition, useState, Fragment } from 'react';
+import { useTransition, useState, Fragment, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,22 +11,18 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { BookText, Bot, BrainCircuit, Link as LinkIcon, Rss, XCircle } from 'lucide-react';
+import { BookText, Bot, BrainCircuit, Link as LinkIcon } from 'lucide-react';
 import Link from 'next/link';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const formSchema = z.object({
   topics: z.string().min(1, {
     message: 'Please provide at least one topic.',
   }),
-  include_sources: z.string().min(10, {
-    message: 'Please provide at least one source URL.',
-  }),
-  exclude_sources: z.string().optional(),
   tone: z.enum(['Professional', 'Witty', 'Minimalist', 'Technical']),
 });
 
@@ -128,25 +124,45 @@ function LoadingSkeleton() {
 export default function Home() {
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<SynthesisResult | null>(null);
+  const [sourceSelection, setSourceSelection] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       topics: '',
-      include_sources: 'https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml\nhttp://feeds.bbci.co.uk/news/rss.xml\nhttps://www.theverge.com/rss/index.xml',
-      exclude_sources: '',
       tone: 'Professional',
     },
   });
+
+  useEffect(() => {
+    if (result?.sources) {
+      const initialSelection = result.sources.reduce((acc, src) => {
+        acc[src] = true;
+        return acc;
+      }, {} as Record<string, boolean>);
+      setSourceSelection(initialSelection);
+    }
+  }, [result]);
+
+  const handleSourceSelectionChange = (source: string) => {
+    setSourceSelection(prev => ({
+      ...prev,
+      [source]: !prev[source],
+    }));
+  };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setResult(null);
 
     const dataToSubmit = {
         topics: values.topics,
-        rssFeeds: values.include_sources.split('\n').filter(url => url.trim() !== ''),
-        excludedSources: values.exclude_sources?.split('\n').filter(url => url.trim() !== '') || [],
+        rssFeeds: [
+            'https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml',
+            'http://feeds.bbci.co.uk/news/rss.xml',
+            'https://www.theverge.com/rss/index.xml'
+        ],
+        excludedSources: [],
         tone: values.tone,
     };
 
@@ -205,48 +221,6 @@ export default function Home() {
                     </FormItem>
                   )}
                 />
-                <div className="grid md:grid-cols-2 gap-6">
-                    <FormField
-                    control={form.control}
-                    name="include_sources"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel className="flex items-center gap-2 text-base"><Rss /> Include Sources</FormLabel>
-                        <FormControl>
-                            <Textarea
-                            placeholder="https://example.com/rss.xml (one URL per line)"
-                            className="h-36 resize-none"
-                            {...field}
-                            />
-                        </FormControl>
-                        <FormDescription>
-                            URLs of RSS/Blog feeds to synthesize.
-                        </FormDescription>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <FormField
-                    control={form.control}
-                    name="exclude_sources"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel className="flex items-center gap-2 text-base"><XCircle/> Exclude Sources</FormLabel>
-                        <FormControl>
-                            <Textarea
-                            placeholder="https://example-to-exclude.com/rss.xml"
-                            className="h-36 resize-none"
-                            {...field}
-                            />
-                        </FormControl>
-                        <FormDescription>
-                            URLs to ignore during synthesis.
-                        </FormDescription>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                </div>
                 
                 <FormField
                   control={form.control}
@@ -302,12 +276,23 @@ export default function Home() {
                             <div className="pt-4">
                                 <h3 className="text-sm font-medium text-muted-foreground mb-3">Sources Used</h3>
                                 <div className="flex gap-2 flex-wrap">
-                                    {result.sources.map((source, index) => (
-                                        <Link key={index} href={source} target="_blank" rel="noopener noreferrer"
-                                            className="text-xs bg-secondary hover:bg-accent hover:text-accent-foreground rounded-full px-4 py-2 transition-colors flex items-center gap-1.5 font-medium"
-                                        >
-                                           <LinkIcon size={12} /> {new URL(source).hostname.replace('www.','')}
-                                        </Link>
+                                    {Object.keys(sourceSelection).map((source, index) => (
+                                        <div key={index} className="flex items-center gap-2 rounded-full bg-secondary px-3 py-2 text-xs font-medium transition-colors">
+                                            <Checkbox
+                                                id={`source-${index}`}
+                                                checked={sourceSelection[source]}
+                                                onCheckedChange={() => handleSourceSelectionChange(source)}
+                                            />
+                                            <label
+                                                htmlFor={`source-${index}`}
+                                                className="flex cursor-pointer items-center gap-1.5"
+                                            >
+                                                <LinkIcon size={12} />
+                                                <Link href={source} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                                    {new URL(source).hostname.replace('www.','')}
+                                                </Link>
+                                            </label>
+                                        </div>
                                     ))}
                                 </div>
                             </div>
