@@ -135,25 +135,52 @@ export default function Home() {
     },
   });
 
-  useEffect(() => {
-    if (result?.sources) {
-      const initialSelection = result.sources.reduce((acc, src) => {
-        acc[src] = true;
-        return acc;
-      }, {} as Record<string, boolean>);
-      setSourceSelection(initialSelection);
-    }
-  }, [result]);
-
   const handleSourceSelectionChange = (source: string) => {
-    setSourceSelection(prev => ({
-      ...prev,
-      [source]: !prev[source],
-    }));
+    const newSelection = {
+      ...sourceSelection,
+      [source]: !sourceSelection[source],
+    };
+    setSourceSelection(newSelection);
+
+    const includedSources = Object.keys(newSelection).filter((key) => newSelection[key]);
+
+    if (includedSources.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'At least one source required',
+        description: 'Please select at least one source to generate content from.',
+      });
+      setResult(null);
+      return;
+    }
+
+    const values = form.getValues();
+    const dataToSubmit = {
+      topics: values.topics,
+      rssFeeds: includedSources,
+      excludedSources: [],
+      tone: values.tone,
+    };
+
+    startTransition(async () => {
+      const response = await synthesizeContentAction(dataToSubmit);
+      if (response.success && response.data) {
+        setResult(response.data);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Synthesis Failed',
+          description: response.error,
+        });
+        // On failure, revert the checkbox
+        setSourceSelection(sourceSelection);
+      }
+    });
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setResult(null);
+    setSourceSelection({});
 
     const dataToSubmit = {
         topics: values.topics,
@@ -170,6 +197,11 @@ export default function Home() {
         const response = await synthesizeContentAction(dataToSubmit);
         if (response.success && response.data) {
             setResult(response.data);
+            const initialSelection = response.data.sources.reduce((acc, src) => {
+              acc[src] = true;
+              return acc;
+            }, {} as Record<string, boolean>);
+            setSourceSelection(initialSelection);
         } else {
             toast({
                 variant: "destructive",
@@ -267,7 +299,7 @@ export default function Home() {
           </Card>
         )}
 
-        {result && (
+        {result && !isPending && (
             <div className="animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
                 <Card className="shadow-lg">
                     <CardHeader>
