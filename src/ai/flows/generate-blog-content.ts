@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview This file implements a Genkit flow for generating a unique blog post
@@ -74,7 +75,8 @@ export type GenerateBlogContentOutput = z.infer<typeof GenerateBlogContentFlowOu
  */
 async function fetchAndFilterRSSContent(
   feedUrls: string[],
-  excludedUrls: string[]
+  excludedUrls: string[],
+  topics: string
 ): Promise<Array<z.infer<typeof SourceContentSchema>>> {
   const allContent: Array<z.infer<typeof SourceContentSchema>> = [];
   const currentTimestamp = new Date().toISOString();
@@ -84,10 +86,10 @@ async function fetchAndFilterRSSContent(
       // Replace this with actual RSS fetching and parsing logic in a production environment.
       const mockContent = `
         <article>
-            <h1>Insights from ${url.split('/').slice(2, 3)[0]} - Published on ${currentTimestamp}</h1>
-            <p>This article from ${url} discusses the future of artificial intelligence in content creation. It highlights a key finding: "AI tools can significantly boost productivity by 30% in creative tasks," according to recent research from a reputable university. Another point is that the ethical implications of AI-generated content are becoming a major concern for regulators globally. This source also mentions that "the integration of AI in workflows is expected to increase by 50% over the next two years."</p>
-            <p>The author also speculates about the role of human creativity in an AI-dominated world, suggesting that "human ingenuity will pivot towards guiding and refining AI outputs rather than foundational content generation." This represents a paradigm shift.</p>
-            <p>Furthermore, an independent study from a financial institution concluded that "investments in generative AI startups surged by 200% in the last quarter of 2023."</p>
+            <h1>Insights on ${topics} from ${url.split('/').slice(2, 3)[0]} - Published on ${currentTimestamp}</h1>
+            <p>This article from ${url} provides fresh analysis on ${topics}. It highlights a key finding: "AI tools can significantly boost productivity by 30% in creative tasks related to ${topics}," according to recent research from a reputable university. Another point is that the ethical implications of AI-generated content on ${topics} are becoming a major concern for regulators globally. This source also mentions that "the integration of AI in workflows for ${topics} is expected to increase by 50% over the next two years."</p>
+            <p>The author also speculates about the role of human creativity in an AI-dominated world, suggesting that when it comes to ${topics}, "human ingenuity will pivot towards guiding and refining AI outputs rather than foundational content generation." This represents a paradigm shift.</p>
+            <p>Furthermore, an independent study from a financial institution concluded that "investments in generative AI startups focusing on ${topics} surged by 200% in the last quarter of 2023."</p>
         </article>
       `;
       // Extracting a simplified "content" from the mock HTML by removing tags and extra spaces.
@@ -111,24 +113,25 @@ const generateBlogContentPrompt = ai.definePrompt({
   name: 'generateBlogContentPrompt',
   input: { schema: GenerateBlogContentPromptInputSchema },
   output: { schema: GenerateBlogContentPromptOutputSchema },
-  prompt: `You are an expert content strategist for GenMantra. Your task is to synthesize a unique, high-quality blog post from the provided RSS/Blog feed content, focusing on specific topics.
+  prompt: `You are an expert blog writer and content strategist for GenMantra. Your mission is to write a polished, well-structured, and engaging blog post by synthesizing information from the provided sources. The final output must be ready for publication.
 
-**Topics to Focus On:** {{{topics}}}
+**Primary Topics:** {{{topics}}}
 
-**GenMantra's Content Strategy:**
-- Combine information from various sources to create a cohesive and insightful narrative, centered around the specified topics.
-- Ensure the resulting blog post is unique, engaging, and provides fresh perspectives, not just a summary of existing articles.
-- Focus on clarity, accuracy, and depth related to the topics.
+**Desired Writing Tone:** {{{tone}}}
 
-**Desired Tone:** {{{tone}}}
+**Content Generation Rules:**
+1.  **Synthesize, Don't Summarize:** Do not simply rephrase or summarize the source articles. Weave together facts, ideas, and statistics from multiple sources to create a unique, insightful, and cohesive narrative that provides real value to the reader.
+2.  **Strictly Adhere to Format:** The output must be a complete blog post, not a conversational response. Structure your output as follows:
+    *   **Blog Title:** Create a compelling, SEO-friendly title for the post.
+    *   **Introduction:** Write a brief introduction that grabs the reader's attention and introduces the main topics.
+    *   **Body Paragraphs:** Develop the main points in several well-written paragraphs. Use headings or subheadings if it improves clarity. Ensure a logical flow from one idea to the next.
+    *   **Conclusion:** End with a concise conclusion that summarizes the key takeaways.
+3.  **Cite Your Sources:** For every fact, statistic, or direct quote you use, you MUST generate a corresponding entry in the 'citations' output array. The 'text' in the citation should be the exact phrase from your generated blog post, and the 'source' should be the URL of the original article it came from.
+4.  **No Meta-Commentary:** Do not include any notes, explanations, or apologies about the generation process in your output. The 'blogPost' field should only contain the blog post itself.
+5.  **Quality Check:** Before finalizing, review your work for grammatical errors, clarity, and consistency with the requested tone. Ensure the blog post is of a high professional standard.
 
-**Instructions for Synthesis:**
-1.  Read through all the provided content from the sources.
-2.  Identify key themes, facts, and unique insights that are relevant to the specified topics.
-3.  Synthesize a new blog post that adheres to GenMantra's content strategy and the specified tone, focusing on the topics.
-4.  For every fact, statistic, or unique idea you incorporate into the blog post, ensure you can trace it back to its original source provided in the input. Your final output must include the synthesized 'blogPost' and a 'citations' array, where each citation links a specific phrase/fact to its original source URL. Ensure all critical information is cited.
-
-Here is the content from the RSS/Blog feeds:
+**Source Material:**
+Analyze the following articles to gather information for your blog post.
 
 {{#each sources}}
 ---
@@ -154,7 +157,7 @@ const generateBlogContentFlow = ai.defineFlow(
   },
   async (input) => {
     // Fetch and filter content from the provided RSS feeds.
-    const fetchedSources = await fetchAndFilterRSSContent(input.rssFeeds, input.excludedSources);
+    const fetchedSources = await fetchAndFilterRSSContent(input.rssFeeds, input.excludedSources, input.topics);
 
     // Prepare the input for the content synthesis prompt.
     const promptInput = {
