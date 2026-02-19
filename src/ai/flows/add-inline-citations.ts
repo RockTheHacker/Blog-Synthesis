@@ -57,7 +57,7 @@ Blog Post Content:
 Sources:
 {{#each sources}}
 ---
-Source {{math @index '+' 1}} (URL: {{{url}}}):
+Source (URL: {{{url}}}):
 {{{content}}}
 ---
 {{/each}}`,
