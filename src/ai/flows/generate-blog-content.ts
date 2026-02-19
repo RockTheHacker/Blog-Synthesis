@@ -7,7 +7,7 @@
  *
  * - generateBlogContent - The main function to trigger the blog content generation process.
  * - GenerateBlogContentInput - The input type for the generateBlogContent function, including feed URLs, excluded sources, and desired tone.
- * - GenerateBlogContentOutput - The return type for the generateBlogContent function, containing the synthesized blog post and a list of citations.
+ * - GenerateBlogContentOutput - The return type for the generateBlogContent function, containing the synthesized blog post, a list of citations, and the sources used.
  */
 
 import { ai } from '@/ai/genkit';
@@ -44,17 +44,27 @@ const GenerateBlogContentPromptInputSchema = z.object({
 export type GenerateBlogContentInput = z.infer<typeof GenerateBlogContentFlowInputSchema>;
 
 /**
- * Output schema for the blog content generation flow.
+ * Output schema for the blog content generation prompt.
  * It defines the synthesized blog post and an array of inline citations.
  */
-const GenerateBlogContentOutputSchema = z.object({
+const GenerateBlogContentPromptOutputSchema = z.object({
   blogPost: z.string().describe('The synthesized blog post content.'),
   citations: z.array(z.object({
     text: z.string().describe('The phrase or fact cited from the source.'),
     source: z.string().url().describe('The URL of the original source for the cited text.'),
   })).describe('An array of inline citations linking facts or unique points to their original sources, Perplexity style. Each citation should include the exact text cited and its source URL.'),
 });
-export type GenerateBlogContentOutput = z.infer<typeof GenerateBlogContentOutputSchema>;
+
+/**
+ * Output schema for the blog content generation flow.
+ * Extends the prompt output to also include the sources that were used.
+ */
+const GenerateBlogContentFlowOutputSchema = GenerateBlogContentPromptOutputSchema.extend({
+    sources: z.array(SourceContentSchema).describe('The sources that were used to generate the content.'),
+});
+
+export type GenerateBlogContentOutput = z.infer<typeof GenerateBlogContentFlowOutputSchema>;
+
 
 /**
  * A mock function to simulate fetching and filtering RSS content.
@@ -100,7 +110,7 @@ async function fetchAndFilterRSSContent(
 const generateBlogContentPrompt = ai.definePrompt({
   name: 'generateBlogContentPrompt',
   input: { schema: GenerateBlogContentPromptInputSchema },
-  output: { schema: GenerateBlogContentOutputSchema },
+  output: { schema: GenerateBlogContentPromptOutputSchema },
   prompt: `You are an expert content strategist for GenMantra. Your task is to synthesize a unique, high-quality blog post from the provided RSS/Blog feed content, focusing on specific topics.
 
 **Topics to Focus On:** {{{topics}}}
@@ -140,7 +150,7 @@ const generateBlogContentFlow = ai.defineFlow(
   {
     name: 'generateBlogContentFlow',
     inputSchema: GenerateBlogContentFlowInputSchema,
-    outputSchema: GenerateBlogContentOutputSchema,
+    outputSchema: GenerateBlogContentFlowOutputSchema,
   },
   async (input) => {
     // Fetch and filter content from the provided RSS feeds.
@@ -155,7 +165,15 @@ const generateBlogContentFlow = ai.defineFlow(
 
     // Call the LLM to generate the blog post and citations.
     const { output } = await generateBlogContentPrompt(promptInput);
-    return output!;
+    
+    if (!output) {
+      throw new Error('Failed to generate blog content from prompt.');
+    }
+    
+    return {
+        ...output,
+        sources: fetchedSources,
+    };
   }
 );
 
