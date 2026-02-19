@@ -185,9 +185,9 @@ export default function Home() {
     const dataToSubmit = {
         topics: values.topics,
         rssFeeds: [
-            'https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml',
-            'http://feeds.bbci.co.uk/news/rss.xml',
-            'https://www.theverge.com/rss/index.xml'
+            'http://feeds.arstechnica.com/arstechnica/index/',
+            'https://www.wired.com/feed/rss',
+            'https://www.technologyreview.com/feed/'
         ],
         excludedSources: [],
         tone: values.tone,
